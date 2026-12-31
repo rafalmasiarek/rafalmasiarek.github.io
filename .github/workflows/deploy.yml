@@ -96,7 +96,8 @@ jobs:
           fi
 
           SITE_URL="$(ruby -ryaml -e "puts (YAML.load_file('_config.yml')['url'] || '')")"
-          APP_VERSION="${GITHUB_SHA}"
+          # Must equal the appVersion the page reports (see _includes/site-head.html), or BugSnag never applies these maps.
+          APP_VERSION="frontend-${GITHUB_SHA:0:7}"
 
           npm i -g @bugsnag/source-maps
 
