@@ -29,6 +29,7 @@
 
   var bugsnagConfig = {
     apiKey: '{{ site.bugsnag_api_key }}',
+    appType: 'frontend-js',
     appVersion: 'frontend-{{ site.asset_build.version | default: "dev" | slice: 0, 7 }}',
     releaseStage: '{{ jekyll.environment }}',
     enabledReleaseStages: ['production']
