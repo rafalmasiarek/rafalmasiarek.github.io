@@ -37,7 +37,7 @@ jobs:
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: ${{ env.RUBY_VERSION }}
+          ruby-version: ${{ vars.RUBY_VERSION }}
           bundler-cache: false
 
       - name: Cache Ruby gems
@@ -590,9 +590,9 @@ jobs:
           CF_API_TOKEN: ${{ env.CF_API_TOKEN }}
           CF_ZONE_NAME: ${{ env.CF_ZONE_NAME }}
           CF_ZONE_ID: ${{ env.CF_ZONE_ID }}
-          SCHEMAS_URL: ${{ env.IDENTITY_SCHEMAS_URL }}
+          SCHEMAS_URL: ${{ vars.IDENTITY_SCHEMAS_URL }}
           MANIFEST_URL: ${{ env.IDENTITY_MANIFEST_URL }}
-          IDENTITY_META_FQDN: ${{ env.IDENTITY_META_FQDN }}
+          IDENTITY_META_FQDN: ${{ vars.IDENTITY_META_FQDN }}
           IDENTITY_DNS_COMMENT: managed-by=identityctl;cleanup=keep;source=github-actions-deploy-${{ github.run_id }}
           MAX_TRIES: "60"
           SLEEP_S: "3"
