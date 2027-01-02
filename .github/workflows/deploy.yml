@@ -10,6 +10,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Load secrets from 1Password
+        uses: rafalmasiarek/load-secrets-action@latest
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          SECRETS_MAP: ${{ vars.SECRETS_MAP }}
+
       - name: Checkout repo
         uses: actions/checkout@v7
         with:
@@ -31,7 +37,7 @@ jobs:
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: ${{ secrets.RUBY_VERSION }}
+          ruby-version: ${{ env.RUBY_VERSION }}
           bundler-cache: false
 
       - name: Cache Ruby gems
@@ -88,7 +94,7 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
 
-          BUGSNAG_API_KEY="${{ secrets.BUGSNAG_API_KEY }}"
+          BUGSNAG_API_KEY="${{ env.BUGSNAG_API_KEY }}"
 
           if [ -z "$BUGSNAG_API_KEY" ]; then
             echo "BUGSNAG_API_KEY secret not set — skipping source map upload."
@@ -132,8 +138,8 @@ jobs:
             version: "${VER}"
             timestamp: "${TS}"
           app_env: "production"
-          bugsnag_api_key: "${{ secrets.BUGSNAG_API_KEY }}"
-          recaptcha_site_key: "${{ secrets.RECAPTCHA_SITE_KEY }}"
+          bugsnag_api_key: "${{ env.BUGSNAG_API_KEY }}"
+          recaptcha_site_key: "${{ env.RECAPTCHA_SITE_KEY }}"
           EOF
 
       - name: Build Jekyll site
@@ -177,18 +183,18 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p ~/.ssh
-          echo "${{ secrets.RSYNC_PRIVATE_KEY }}" > ~/.ssh/id_rsa
+          echo "$RSYNC_PRIVATE_KEY" > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
-          ssh-keyscan -p ${{ secrets.RSYNC_SSH_PORT }} -H ${{ secrets.RSYNC_HOST }} >> ~/.ssh/known_hosts
+          ssh-keyscan -p ${{ env.RSYNC_SSH_PORT }} -H ${{ env.RSYNC_HOST }} >> ~/.ssh/known_hosts
 
       - name: Generate rsync-exclude.txt from remote markers
         shell: bash
         run: |
           set -euo pipefail
 
-          ssh -p ${{ secrets.RSYNC_SSH_PORT }} \
-            ${{ secrets.RSYNC_USER }}@${{ secrets.RSYNC_HOST }} \
-            "cd '${{ secrets.RSYNC_DEST_PATH }}' && \
+          ssh -p ${{ env.RSYNC_SSH_PORT }} \
+            ${{ env.RSYNC_USER }}@${{ env.RSYNC_HOST }} \
+            "cd '${{ env.RSYNC_DEST_PATH }}' && \
              find -L . -type f -name '.cicd-pipeline-exclude' -print0 \
              | xargs -0 -n1 dirname \
              | sed 's|^\./|/|' \
@@ -205,21 +211,21 @@ jobs:
           set -euo pipefail
 
           rsync -a \
-            -e "ssh -p ${{ secrets.RSYNC_SSH_PORT }}" \
+            -e "ssh -p ${{ env.RSYNC_SSH_PORT }}" \
             --delete \
             --exclude-from=rsync-exclude.txt \
-            _site/ ${{ secrets.RSYNC_USER }}@${{ secrets.RSYNC_HOST }}:${{ secrets.RSYNC_DEST_PATH }}
+            _site/ ${{ env.RSYNC_USER }}@${{ env.RSYNC_HOST }}:${{ env.RSYNC_DEST_PATH }}
 
       - name: Sync Kirby submodule on remote
         shell: bash
         run: |
           set -euo pipefail
 
-          ssh -p ${{ secrets.RSYNC_SSH_PORT }} \
-            ${{ secrets.RSYNC_USER }}@${{ secrets.RSYNC_HOST }} "
+          ssh -p ${{ env.RSYNC_SSH_PORT }} \
+            ${{ env.RSYNC_USER }}@${{ env.RSYNC_HOST }} "
               set -euo pipefail
 
-              APP_ROOT='${{ secrets.RSYNC_DEST_PATH }}'
+              APP_ROOT='${{ env.RSYNC_DEST_PATH }}'
               KIRBY_DIR=\"\$APP_ROOT/kirby/core\"
               KIRBY_URL='${{ steps.kirby_meta.outputs.url }}'
               KIRBY_SHA='${{ steps.kirby_meta.outputs.sha }}'
@@ -511,26 +517,26 @@ jobs:
         run: |
           set -euo pipefail
 
-          ssh -p ${{ secrets.RSYNC_SSH_PORT }} \
-            ${{ secrets.RSYNC_USER }}@${{ secrets.RSYNC_HOST }} \
-            "cat > '${{ secrets.RSYNC_DEST_PATH }}/.deploy-map.json'" < deploy-map.json
+          ssh -p ${{ env.RSYNC_SSH_PORT }} \
+            ${{ env.RSYNC_USER }}@${{ env.RSYNC_HOST }} \
+            "cat > '${{ env.RSYNC_DEST_PATH }}/.deploy-map.json'" < deploy-map.json
 
-          ssh -p ${{ secrets.RSYNC_SSH_PORT }} \
-            ${{ secrets.RSYNC_USER }}@${{ secrets.RSYNC_HOST }} \
-            "cat > '${{ secrets.RSYNC_DEST_PATH }}/.deploy-map.apply.sh'" < deploy-map.apply.sh
+          ssh -p ${{ env.RSYNC_SSH_PORT }} \
+            ${{ env.RSYNC_USER }}@${{ env.RSYNC_HOST }} \
+            "cat > '${{ env.RSYNC_DEST_PATH }}/.deploy-map.apply.sh'" < deploy-map.apply.sh
 
-          ssh -p ${{ secrets.RSYNC_SSH_PORT }} \
-            ${{ secrets.RSYNC_USER }}@${{ secrets.RSYNC_HOST }} \
-            "chmod 700 '${{ secrets.RSYNC_DEST_PATH }}/.deploy-map.apply.sh'"
+          ssh -p ${{ env.RSYNC_SSH_PORT }} \
+            ${{ env.RSYNC_USER }}@${{ env.RSYNC_HOST }} \
+            "chmod 700 '${{ env.RSYNC_DEST_PATH }}/.deploy-map.apply.sh'"
 
       - name: Apply deploy map on remote
         shell: bash
         run: |
           set -euo pipefail
 
-          ssh -p ${{ secrets.RSYNC_SSH_PORT }} \
-            ${{ secrets.RSYNC_USER }}@${{ secrets.RSYNC_HOST }} \
-            "APP_ROOT='${{ secrets.RSYNC_DEST_PATH }}' '${{ secrets.RSYNC_DEST_PATH }}/.deploy-map.apply.sh'"
+          ssh -p ${{ env.RSYNC_SSH_PORT }} \
+            ${{ env.RSYNC_USER }}@${{ env.RSYNC_HOST }} \
+            "APP_ROOT='${{ env.RSYNC_DEST_PATH }}' '${{ env.RSYNC_DEST_PATH }}/.deploy-map.apply.sh'"
 
       - name: Show remote deploy map result
         if: always()
@@ -539,9 +545,9 @@ jobs:
           set -euo pipefail
 
           RESULT_JSON="$(
-            ssh -p ${{ secrets.RSYNC_SSH_PORT }} \
-              ${{ secrets.RSYNC_USER }}@${{ secrets.RSYNC_HOST }} "
-                RESULT='${{ secrets.RSYNC_DEST_PATH }}/.deploy-map.result.json'
+            ssh -p ${{ env.RSYNC_SSH_PORT }} \
+              ${{ env.RSYNC_USER }}@${{ env.RSYNC_HOST }} "
+                RESULT='${{ env.RSYNC_DEST_PATH }}/.deploy-map.result.json'
                 if [ -f \"\$RESULT\" ]; then
                   cat \"\$RESULT\"
                 else
@@ -567,10 +573,10 @@ jobs:
           echo "LOCAL schemas.json  $L_SCHEMAS"
           echo "LOCAL manifest.json $L_MANIFEST"
 
-          R_SCHEMAS="$(ssh -p ${{ secrets.RSYNC_SSH_PORT }} ${{ secrets.RSYNC_USER }}@${{ secrets.RSYNC_HOST }} \
-            "sha256sum '${{ secrets.RSYNC_DEST_PATH }}/.well-known/identity/schemas.json' | awk '{print \$1}'")"
-          R_MANIFEST="$(ssh -p ${{ secrets.RSYNC_SSH_PORT }} ${{ secrets.RSYNC_USER }}@${{ secrets.RSYNC_HOST }} \
-            "sha256sum '${{ secrets.RSYNC_DEST_PATH }}/.well-known/identity/manifest.json' | awk '{print \$1}'")"
+          R_SCHEMAS="$(ssh -p ${{ env.RSYNC_SSH_PORT }} ${{ env.RSYNC_USER }}@${{ env.RSYNC_HOST }} \
+            "sha256sum '${{ env.RSYNC_DEST_PATH }}/.well-known/identity/schemas.json' | awk '{print \$1}'")"
+          R_MANIFEST="$(ssh -p ${{ env.RSYNC_SSH_PORT }} ${{ env.RSYNC_USER }}@${{ env.RSYNC_HOST }} \
+            "sha256sum '${{ env.RSYNC_DEST_PATH }}/.well-known/identity/manifest.json' | awk '{print \$1}'")"
 
           echo "REMOTE schemas.json  $R_SCHEMAS"
           echo "REMOTE manifest.json $R_MANIFEST"
@@ -581,12 +587,12 @@ jobs:
       - name: Update identity DNS (meta + pgp + ssh) and verify via DoH
         shell: bash
         env:
-          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          CF_ZONE_NAME: ${{ secrets.CF_ZONE_NAME }}
-          CF_ZONE_ID: ${{ secrets.CF_ZONE_ID }}
-          SCHEMAS_URL: ${{ secrets.IDENTITY_SCHEMAS_URL }}
-          MANIFEST_URL: ${{ secrets.IDENTITY_MANIFEST_URL }}
-          IDENTITY_META_FQDN: ${{ secrets.IDENTITY_META_FQDN }}
+          CF_API_TOKEN: ${{ env.CF_API_TOKEN }}
+          CF_ZONE_NAME: ${{ env.CF_ZONE_NAME }}
+          CF_ZONE_ID: ${{ env.CF_ZONE_ID }}
+          SCHEMAS_URL: ${{ env.IDENTITY_SCHEMAS_URL }}
+          MANIFEST_URL: ${{ env.IDENTITY_MANIFEST_URL }}
+          IDENTITY_META_FQDN: ${{ env.IDENTITY_META_FQDN }}
           IDENTITY_DNS_COMMENT: managed-by=identityctl;cleanup=keep;source=github-actions-deploy-${{ github.run_id }}
           MAX_TRIES: "60"
           SLEEP_S: "3"
